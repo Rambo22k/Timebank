@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -39,8 +39,9 @@ export class ForgotPasswordPage {
   private authService = inject(AuthService);
 
   form: FormGroup;
-  isSubmitting = false;
-  isSent = false;
+  isSubmitting = signal(false);
+  isSent = signal(false);
+  requestTimedOut = signal(false);
   submittedEmail = '';
 
   constructor() {
@@ -63,21 +64,33 @@ export class ForgotPasswordPage {
       return;
     }
 
-    this.isSubmitting = true;
+    this.isSubmitting.set(true);
+    this.requestTimedOut.set(false);
     this.submittedEmail = this.form.value.email;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      await this.authService.requestPasswordReset(this.submittedEmail);
-      this.isSent = true;
-      this.toastService.info('Si el correo corresponde a una cuenta, recibirás un enlace para cambiar tu contraseña.');
+      const outcome = await Promise.race([
+        this.authService.requestPasswordReset(this.submittedEmail).then(() => 'sent' as const),
+        new Promise<'timeout'>(resolve => {
+          timeoutId = setTimeout(() => resolve('timeout'), 12000);
+        })
+      ]);
+      this.isSent.set(true);
+      this.requestTimedOut.set(outcome === 'timeout');
+      this.toastService.info(this.requestTimedOut()
+        ? 'La solicitud está tardando. Revisa tu correo y Spam antes de pedir otro enlace.'
+        : 'Si el correo corresponde a una cuenta, recibirás un enlace para cambiar tu contraseña.');
     } catch (error) {
       this.toastService.danger(error instanceof Error ? error.message : 'No se pudo solicitar el restablecimiento.');
     } finally {
-      this.isSubmitting = false;
+      if (timeoutId) clearTimeout(timeoutId);
+      this.isSubmitting.set(false);
     }
   }
 
   resetForm(): void {
-    this.isSent = false;
+    this.isSent.set(false);
+    this.requestTimedOut.set(false);
     this.form.reset();
   }
 }

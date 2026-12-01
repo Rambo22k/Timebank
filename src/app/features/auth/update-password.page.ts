@@ -1,6 +1,6 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { IonIcon } from '@ionic/angular/ion-icon';
 import { addIcons } from 'ionicons';
@@ -8,6 +8,7 @@ import { checkmarkCircleOutline, lockClosedOutline, timeOutline } from 'ionicons
 import { NavbarComponent } from '../../shared/components/navbar/navbar.component';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { AuthService } from '../../core/services/auth.service';
+import { SupabaseService } from '../../core/services/supabase.service';
 import { strongPasswordValidators } from '../../core/utils/password-policy';
 import { ToastService } from '../../core/services/toast.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
@@ -25,11 +26,15 @@ function passwordMatch(control: AbstractControl): ValidationErrors | null {
 export class UpdatePasswordPage implements OnInit {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
+  private supabase = inject(SupabaseService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private toast = inject(ToastService);
 
-  isReady = false;
-  isSaving = false;
+  isReady = signal(false);
+  isLoading = signal(true);
+  isLinkInvalid = signal(false);
+  isSaving = signal(false);
   form: FormGroup;
   constructor() {
     addIcons({ checkmarkCircleOutline, lockClosedOutline, timeOutline });
@@ -37,27 +42,46 @@ export class UpdatePasswordPage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    const hasAuthError = this.route.snapshot.queryParamMap.has('error') ||
+      this.route.snapshot.queryParamMap.has('error_code');
+    if (hasAuthError) {
+      this.isLinkInvalid.set(true);
+      this.isLoading.set(false);
+      return;
+    }
+
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
-      await this.auth.ensureInitialized();
-      if (!this.auth.isAuthenticated()) {
-        this.toast.warning('El enlace de recuperación venció o ya fue utilizado. Solicita uno nuevo.');
-        await this.router.navigate(['/auth/forgot-password']);
+      const session = await Promise.race([
+        this.supabase.requireClient().auth.getSession().then(({ data, error }) => {
+          if (error) throw error;
+          return data.session;
+        }),
+        new Promise<null>(resolve => {
+          timeoutId = setTimeout(() => resolve(null), 12000);
+        })
+      ]);
+      if (!session) {
+        this.isLinkInvalid.set(true);
         return;
       }
-      this.isReady = true;
+      this.isReady.set(true);
     } catch {
-      await this.router.navigate(['/auth/forgot-password']);
+      this.isLinkInvalid.set(true);
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      this.isLoading.set(false);
     }
   }
 
   async onSubmit(): Promise<void> {
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
-    this.isSaving = true;
+    this.isSaving.set(true);
     try {
       await this.auth.updatePassword(this.form.controls['password'].value!);
       await this.router.navigate(['/profile']);
     } catch (error) {
       this.toast.danger(error instanceof Error ? error.message : 'No se pudo cambiar la contraseña.');
-    } finally { this.isSaving = false; }
+    } finally { this.isSaving.set(false); }
   }
 }
