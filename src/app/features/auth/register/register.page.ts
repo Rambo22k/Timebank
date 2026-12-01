@@ -19,6 +19,7 @@ import {
 import { NavbarComponent } from '../../../shared/components/navbar/navbar.component';
 import { FooterComponent } from '../../../shared/components/footer/footer.component';
 import { AuthService } from '../../../core/services/auth.service';
+import { strongPasswordValidators } from '../../../core/utils/password-policy';
 import { ToastService } from '../../../core/services/toast.service';
 import { countryOptionsFor } from '../../../core/data/localization-options';
 import { LocalizationService } from '../../../core/services/localization.service';
@@ -93,7 +94,7 @@ export class RegisterPage {
       email: ['', [Validators.required, Validators.email]],
       countryCode: ['DO', [Validators.required, Validators.pattern(/^[A-Z]{2}$/)]],
       birthDate: ['', [Validators.required, adultValidator]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, ...strongPasswordValidators()]],
       confirmPassword: ['', [Validators.required]],
       agreeTerms: [false, [Validators.requiredTrue]],
       agreePrivacy: [false, [Validators.requiredTrue]]

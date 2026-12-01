@@ -233,6 +233,7 @@ export class ExchangeService {
           case 'welcome':
             title = 'Créditos de bienvenida'; detail = 'Saldo inicial de TimeBank'; amount = value; type = 'welcome'; break;
           case 'session_reservation':
+            if (row.requester_id !== userId) return [];
             title = 'Créditos reservados'; detail = 'Se reservaron créditos para una sesión agendada.'; amount = -value; type = 'reserved'; break;
           case 'session_payment':
             if (row.requester_id === userId) {

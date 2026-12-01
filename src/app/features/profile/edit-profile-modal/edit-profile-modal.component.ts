@@ -42,6 +42,7 @@ export class EditProfileModalComponent implements OnChanges, OnDestroy {
 
   @Output() closed = new EventEmitter<void>();
   @Output() save = new EventEmitter<ProfileEditSubmission>();
+  @Output() emailChangeRequested = new EventEmitter<string>();
 
   form: FormGroup;
   selectedAvatar = '';
@@ -65,6 +66,7 @@ export class EditProfileModalComponent implements OnChanges, OnDestroy {
 
     this.form = this.fb.group({
       name: ['', [Validators.required, Validators.minLength(3)]],
+      email: ['', [Validators.required, Validators.email]],
       headline: ['', [Validators.required, Validators.maxLength(100)]],
       location: ['', [Validators.required, Validators.maxLength(120)]],
       countryCode: ['', [Validators.required, Validators.pattern(/^[A-Z]{2}$/)]],
@@ -81,6 +83,7 @@ export class EditProfileModalComponent implements OnChanges, OnDestroy {
       this.clearAvatarFile();
       this.form.patchValue({
         name: this.user.name,
+        email: this.user.email,
         headline: this.user.headline,
         location: this.user.location,
         countryCode: this.user.countryCode,
@@ -147,6 +150,14 @@ export class EditProfileModalComponent implements OnChanges, OnDestroy {
       },
       avatarFile: this.selectedAvatarFile
     });
+  }
+
+  requestEmailChange(): void {
+    const email = String(this.form.get('email')?.value ?? '').trim();
+    const control = this.form.get('email');
+    control?.markAsTouched();
+    if (control?.invalid || !email || email.toLowerCase() === this.user?.email.toLowerCase()) return;
+    this.emailChangeRequested.emit(email);
   }
 
   onClose(): void {

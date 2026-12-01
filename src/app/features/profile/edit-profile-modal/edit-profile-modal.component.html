@@ -56,6 +56,20 @@
           />
         </div>
 
+        <div class="email-settings">
+          <div class="tb-form-group">
+            <label class="tb-label" for="user-email">Correo de la cuenta</label>
+            <input id="user-email" type="email" class="tb-input" formControlName="email" autocomplete="email" />
+            @if (form.get('email')?.invalid && form.get('email')?.touched) {
+              <span class="tb-error-text">Escribe una dirección de correo válida.</span>
+            }
+          </div>
+          <button type="button" class="tb-btn tb-btn-outline" [disabled]="form.get('email')?.invalid || form.get('email')?.value?.toLowerCase() === user.email.toLowerCase()" (click)="requestEmailChange()">
+            Enviar verificación del nuevo correo
+          </button>
+          <small>Supabase enviará los mensajes de confirmación necesarios. La dirección solo cambia después de verificarlos.</small>
+        </div>
+
         <!-- Headline -->
         <div class="tb-form-group">
           <label class="tb-label" for="user-headline">{{ "Titular profesional o interés principal *" | t }}</label>

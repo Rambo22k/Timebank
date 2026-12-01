@@ -8,6 +8,7 @@ import { checkmarkCircleOutline, lockClosedOutline, timeOutline } from 'ionicons
 import { NavbarComponent } from '../../shared/components/navbar/navbar.component';
 import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { AuthService } from '../../core/services/auth.service';
+import { strongPasswordValidators } from '../../core/utils/password-policy';
 import { ToastService } from '../../core/services/toast.service';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
@@ -32,7 +33,7 @@ export class UpdatePasswordPage implements OnInit {
   form: FormGroup;
   constructor() {
     addIcons({ checkmarkCircleOutline, lockClosedOutline, timeOutline });
-    this.form = this.fb.group({ password: ['', [Validators.required, Validators.minLength(8)]], confirmPassword: ['', Validators.required] }, { validators: passwordMatch });
+    this.form = this.fb.group({ password: ['', [Validators.required, ...strongPasswordValidators()]], confirmPassword: ['', Validators.required] }, { validators: passwordMatch });
   }
 
   async ngOnInit(): Promise<void> {

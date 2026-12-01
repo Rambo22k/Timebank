@@ -9,6 +9,7 @@ import { NavbarComponent } from '../../shared/components/navbar/navbar.component
 import { FooterComponent } from '../../shared/components/footer/footer.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 import { AuthService } from '../../core/services/auth.service';
+import { strongPasswordValidators } from '../../core/utils/password-policy';
 import { ToastService } from '../../core/services/toast.service';
 
 function passwordMatch(control: AbstractControl): ValidationErrors | null {
@@ -33,7 +34,7 @@ export class ChangePasswordPage {
   showCurrentPassword = false;
   form: FormGroup = this.fb.group({
     currentPassword: ['', Validators.required],
-    newPassword: ['', [Validators.required, Validators.minLength(8)]],
+    newPassword: ['', [Validators.required, ...strongPasswordValidators()]],
     confirmPassword: ['', Validators.required]
   }, { validators: passwordMatch });
 

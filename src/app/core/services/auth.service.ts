@@ -148,6 +148,19 @@ export class AuthService {
     if (error) throw new TimeBankAuthError(this.messageFor(error), error);
   }
 
+  async requestEmailChange(email: string): Promise<void> {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || normalizedEmail === this.authUserSignal()?.email?.toLowerCase()) {
+      throw new TimeBankAuthError('Indica un correo nuevo y distinto al actual.');
+    }
+    const { error } = await this.supabase.requireClient().auth.updateUser(
+      { email: normalizedEmail },
+      { emailRedirectTo: this.redirectUrl('/auth/callback') }
+    );
+    if (error) throw new TimeBankAuthError(this.messageFor(error), error);
+    this.toastService.info('Te enviamos un correo para verificar la nueva dirección. El cambio se completa después de confirmar los mensajes requeridos.');
+  }
+
   async updatePassword(password: string): Promise<void> {
     const { error } = await this.supabase.requireClient().auth.updateUser({ password });
     if (error) throw new TimeBankAuthError(this.messageFor(error), error);

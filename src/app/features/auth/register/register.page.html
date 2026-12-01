@@ -115,7 +115,7 @@
                   [type]="showPassword ? 'text' : 'password'"
                   class="tb-input"
                   [class.is-invalid]="form.get('password')?.invalid && form.get('password')?.touched"
-                  placeholder="Mínimo 6 caracteres"
+                  placeholder="8 caracteres, mayúscula, minúscula y número"
                   formControlName="password"
                 />
                 <button
@@ -128,7 +128,7 @@
                 </button>
               </div>
               @if (form.get('password')?.invalid && form.get('password')?.touched) {
-                <span class="tb-error-text">{{ "La contraseña debe tener al menos 6 caracteres." | t }}</span>
+                <span class="tb-error-text">{{ "La contraseña debe tener 8 caracteres como mínimo e incluir mayúscula, minúscula y número." | t }}</span>
               }
             </div>
 

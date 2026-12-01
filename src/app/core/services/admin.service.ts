@@ -204,8 +204,10 @@ export class AdminService {
 
   async moderateSkill(skillId: string, note: string): Promise<void> {
     const client = this.supabase.requireClient();
-    const { data } = await client.auth.getUser();
-    const { error } = await client.from('skills').update({ status: 'removed', moderation_note: note.trim() || 'Retirada por moderación', moderated_by: data.user?.id ?? null, moderated_at: new Date().toISOString() }).eq('id', skillId);
+    const { error } = await client.rpc('moderate_skill', {
+      p_skill_id: skillId,
+      p_note: note.trim() || 'Retirada por moderación'
+    });
     if (error) { this.toast.danger(error.message); return; }
     this.toast.success('Habilidad retirada del catálogo.');
     await this.load();

@@ -340,6 +340,14 @@ export class ProfilePage {
     }
   }
 
+  async onRequestEmailChange(email: string): Promise<void> {
+    try {
+      await this.authService.requestEmailChange(email);
+    } catch (error) {
+      this.toastService.danger(error instanceof Error ? error.message : 'No se pudo solicitar el cambio de correo.');
+    }
+  }
+
   async deactivateOwnAccount(): Promise<void> {
     if (!this.isOwnProfile || this.isDeactivatingAccount) return;
     this.isDeactivatingAccount = true;

@@ -26,6 +26,10 @@
   animation: modal-scale 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.email-settings { margin: 4px 0 20px; padding: 14px; border: 1px solid var(--tb-border); border-radius: 12px; background: #f7faf8; }
+.email-settings .tb-form-group { margin-bottom: 10px; }
+.email-settings small { display: block; margin-top: 9px; color: var(--tb-text-secondary); line-height: 1.45; }
+
 .close-btn {
   position: absolute;
   top: 18px;

@@ -366,6 +366,7 @@
     [isSaving]="isSavingProfile"
     (closed)="closeEditProfile()"
     (save)="onSaveProfile($event)"
+    (emailChangeRequested)="onRequestEmailChange($event)"
   ></app-edit-profile-modal>
 
   <app-skill-detail-modal

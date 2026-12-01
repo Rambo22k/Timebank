@@ -134,6 +134,7 @@ export const ENGLISH_TRANSLATIONS: Record<string, string> = {
   "Las contraseñas no coinciden.": "Passwords do not match.",
   "Crear contraseña nueva": "Create new password",
   "Usa al menos 8 caracteres.": "Use at least 8 characters.",
+  "La contraseña debe tener 8 caracteres como mínimo e incluir mayúscula, minúscula y número.": "The password must have at least 8 characters and include an uppercase letter, a lowercase letter, and a number.",
   "Nueva contraseña": "New password",
   "Repite la contraseña": "Repeat the password",
   "Debes tener al menos 18 años para registrarte.": "You must be at least 18 years old to register.",

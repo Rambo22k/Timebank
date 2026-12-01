@@ -216,8 +216,7 @@ export class SkillsService {
         modality: this.toDatabaseModality(newSkill.modality),
         tags: newSkill.tags,
         availability_note: newSkill.availability.trim(),
-        location: newSkill.location.trim(),
-        is_featured: false
+        location: newSkill.location.trim()
       });
       if (error) throw error;
       await this.load();
