@@ -152,8 +152,15 @@ Deno.serve(async request => {
 
     const supabaseUrl = requiredEnv('SUPABASE_URL').replace(/\/$/, '');
     const serviceRoleKey = getSupabaseSecretKey();
-    const resendApiKey = requiredEnv('RESEND_API_KEY');
+    const smtpHost = Deno.env.get('SMTP_HOST')?.trim() || 'smtp.gmail.com';
+    const smtpPort = Number(Deno.env.get('SMTP_PORT')?.trim() || '465');
+    const smtpUsername = requiredEnv('SMTP_USERNAME');
+    const smtpPassword = requiredEnv('SMTP_PASSWORD');
     const fromEmail = requiredEnv('TIMEBANK_EMAIL_FROM');
+    if (smtpPort !== 465) throw new Error('SMTP_PORT must be 465 for implicit TLS from Supabase Edge Functions');
+    if (smtpUsername.toLowerCase() !== fromEmail.toLowerCase()) {
+      throw new Error('SMTP_USERNAME and TIMEBANK_EMAIL_FROM must be the same Gmail address');
+    }
     const siteUrl = requiredEnv('TIMEBANK_SITE_URL').replace(/\/$/, '');
     const parsedSiteUrl = new URL(siteUrl);
     if (parsedSiteUrl.protocol !== 'https:' && parsedSiteUrl.hostname !== 'localhost') {
@@ -198,29 +205,19 @@ Deno.serve(async request => {
       const text = `${copy.heading}\n\n${copy.body}\n\n${href}`;
 
       try {
-        const response = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${resendApiKey}`,
-            'Content-Type': 'application/json',
-            'Idempotency-Key': `timebank-notification-${item.notification_id}`
-          },
-          body: JSON.stringify({
-            from: `TimeBank <${fromEmail}>`,
-            to: [item.recipient_email],
-            subject: copy.subject,
-            html,
-            text
-          })
+        const messageId = await sendEmailBySmtp({
+          host: smtpHost,
+          port: smtpPort,
+          username: smtpUsername,
+          password: smtpPassword,
+          from: fromEmail,
+          to: item.recipient_email,
+          subject: copy.subject,
+          html,
+          text,
+          idempotencyKey: item.notification_id
         });
-        const responseBody = await response.json().catch(() => ({})) as { id?: string; message?: string; name?: string };
-        if (!response.ok) {
-          const reason = `Resend ${response.status}: ${responseBody.name ?? responseBody.message ?? 'delivery failed'}`;
-          await finishItem(supabaseUrl, serviceHeaders, item.id, 'retry', undefined, reason);
-          retried++;
-          continue;
-        }
-        await finishItem(supabaseUrl, serviceHeaders, item.id, 'sent', responseBody.id);
+        await finishItem(supabaseUrl, serviceHeaders, item.id, 'sent', messageId);
         sent++;
       } catch (error) {
         const reason = error instanceof Error ? error.message : 'Email delivery failed';
@@ -235,6 +232,143 @@ Deno.serve(async request => {
     return Response.json({ error: 'Email outbox processing failed' }, { status: 500 });
   }
 });
+
+type SmtpMessage = {
+  host: string;
+  port: number;
+  username: string;
+  password: string;
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  idempotencyKey: string;
+};
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+function base64Utf8(value: string): string {
+  const bytes = encoder.encode(value);
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function wrapBase64(value: string): string {
+  return value.match(/.{1,76}/g)?.join('\r\n') ?? '';
+}
+
+function encodeHeader(value: string): string {
+  return `=?UTF-8?B?${base64Utf8(value)}?=`;
+}
+
+async function writeAll(connection: Deno.Conn, value: string): Promise<void> {
+  const bytes = encoder.encode(value);
+  let offset = 0;
+  while (offset < bytes.length) offset += await connection.write(bytes.subarray(offset));
+}
+
+class SmtpSession {
+  private buffered = '';
+
+  constructor(private readonly connection: Deno.Conn) {}
+
+  async readResponse(): Promise<{ code: number; lines: string[] }> {
+    const lines: string[] = [];
+    while (true) {
+      const line = await this.readLine();
+      lines.push(line);
+      if (!/^\d{3}-/.test(line)) break;
+    }
+    const code = Number(lines[0]?.slice(0, 3));
+    if (!Number.isFinite(code)) throw new Error('SMTP server returned an invalid response');
+    return { code, lines };
+  }
+
+  async expect(...allowedCodes: number[]): Promise<string[]> {
+    const response = await this.readResponse();
+    if (!allowedCodes.includes(response.code)) {
+      throw new Error(`SMTP server rejected a command (code ${response.code})`);
+    }
+    return response.lines;
+  }
+
+  async command(value: string, ...allowedCodes: number[]): Promise<string[]> {
+    await writeAll(this.connection, `${value}\r\n`);
+    return this.expect(...allowedCodes);
+  }
+
+  private async readLine(): Promise<string> {
+    while (true) {
+      const lineEnd = this.buffered.indexOf('\r\n');
+      if (lineEnd >= 0) {
+        const line = this.buffered.slice(0, lineEnd);
+        this.buffered = this.buffered.slice(lineEnd + 2);
+        return line;
+      }
+      const chunk = new Uint8Array(1024);
+      const bytesRead = await this.connection.read(chunk);
+      if (bytesRead === null) throw new Error('SMTP server closed the connection');
+      this.buffered += decoder.decode(chunk.subarray(0, bytesRead), { stream: true });
+    }
+  }
+}
+
+async function sendEmailBySmtp(message: SmtpMessage): Promise<string> {
+  if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(message.from) ||
+      !/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(message.to)) {
+    throw new Error('SMTP sender or recipient address is invalid');
+  }
+  if (/[\r\n]/.test(message.subject)) throw new Error('SMTP subject is invalid');
+
+  const connection = await Deno.connectTls({ hostname: message.host, port: message.port });
+  const session = new SmtpSession(connection);
+  const messageId = `<timebank-${message.idempotencyKey}@${message.host}>`;
+  const boundary = `timebank-${crypto.randomUUID()}`;
+  try {
+    await session.expect(220);
+    await session.command('EHLO timebank.local', 250);
+    await session.command('AUTH LOGIN', 334);
+    await session.command(base64Utf8(message.username), 334);
+    await session.command(base64Utf8(message.password), 235);
+    await session.command(`MAIL FROM:<${message.from}>`, 250);
+    await session.command(`RCPT TO:<${message.to}>`, 250, 251);
+    await session.command('DATA', 354);
+
+    const body = [
+      `From: TimeBank <${message.from}>`,
+      `To: ${message.to}`,
+      `Subject: ${encodeHeader(message.subject)}`,
+      `Message-ID: ${messageId}`,
+      `X-TimeBank-Notification: ${message.idempotencyKey}`,
+      `Date: ${new Date().toUTCString()}`,
+      'MIME-Version: 1.0',
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
+      '',
+      `--${boundary}`,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      wrapBase64(base64Utf8(message.text)),
+      `--${boundary}`,
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      wrapBase64(base64Utf8(message.html)),
+      `--${boundary}--`
+    ].join('\r\n').replace(/(^|\r\n)\./g, '$1..');
+    await writeAll(connection, `${body}\r\n.\r\n`);
+    await session.expect(250);
+    await session.command('QUIT', 221).catch(() => []);
+    return messageId;
+  } finally {
+    connection.close();
+  }
+}
 
 async function finishItem(
   supabaseUrl: string,
