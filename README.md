@@ -172,3 +172,20 @@ Abre [http://localhost:4200](http://localhost:4200) (o el puerto indicado en la 
 TimeBank usa Supabase Auth para las cuentas, Postgres para perfiles, habilidades e intercambios, Storage para fotos de perfil y Realtime para notificaciones y mensajes. Las operaciones que afectan créditos y estados de sesiones se ejecutan mediante funciones seguras de base de datos.
 
 Para aplicar migraciones pendientes al proyecto vinculado, ejecuta `supabase db push`. Consulta `supabase/README.md` para el esquema, las políticas de acceso y la configuración necesaria de Auth. Las cuentas nuevas reciben los créditos iniciales definidos por la configuración de Supabase.
+
+## 7. Ejecutar con Docker
+
+Docker sirve el cliente Angular con Nginx; los datos, autenticación y funciones siguen usando el proyecto Supabase que configures. Necesitas Docker Desktop con el motor iniciado y una URL de Supabase más su clave pública `anon`/publishable. No uses claves `service_role` ni secretos en el archivo `.env`.
+
+1. Copia `.env.example` a `.env`.
+2. En `.env`, establece `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY`. Opcionalmente cambia `TIMEBANK_PORT` (por defecto `8080`).
+3. Construye y arranca la aplicación desde la raíz:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+4. Abre [http://localhost:8080](http://localhost:8080). La imagen entrega la configuración pública al arrancar el contenedor, así puedes cambiar de proyecto Supabase sin compilar otra vez. El endpoint `/health` sirve para comprobar que Nginx está activo.
+5. En Supabase → Authentication → URL Configuration, permite `http://localhost:8080` y las rutas de retorno usadas por la app, como `/auth/callback` y `/auth/update-password`. En otra máquina, usa la dirección o dominio con que accedes a TimeBank y añade las URL equivalentes a la lista de redirecciones de Auth.
+
+Para detenerlo, ejecuta `docker compose down`. La imagen no contiene la base de datos ni las Edge Functions; usa las migraciones y los pasos de configuración de Supabase indicados arriba y en `supabase/README.md`.

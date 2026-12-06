@@ -1,0 +1,12 @@
+.git
+.github
+.angular
+.ionic
+node_modules
+www
+dist
+coverage
+.env
+.env.*
+!.env.example
+*.log
