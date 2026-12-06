@@ -502,7 +502,7 @@ export const ENGLISH_TRANSLATIONS: Record<string, string> = {
   "Gestión de Habilidades": "Skills Management",
   "Explorar": "Explore",
   "Mis intercambios": "My exchanges",
-  "Enyel Reyes": "Enyel Reyes",
+  "Todos los derechos reservados.": "All rights reserved.",
   "Únete a TimeBank": "Join TimeBank",
   "Crear una cuenta": "Create an account",
   "El valor del tiempo": "The value of time",

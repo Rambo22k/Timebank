@@ -14,7 +14,11 @@ import { TranslatePipe } from '../../pipes/translate.pipe';
   selector: 'app-footer',
   standalone: true,
   imports: [
-    TranslatePipe,CommonModule, RouterModule, IonIcon],
+    TranslatePipe,
+    CommonModule,
+    RouterModule,
+    IonIcon
+  ],
   templateUrl: './footer.component.html',
   styleUrls: ['./footer.component.scss']
 })
