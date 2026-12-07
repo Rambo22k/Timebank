@@ -7,6 +7,8 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "cap:sync": "npm run build -- --configuration production && cap sync android",
+    "android:debug": "npm run cap:sync && cd android && gradlew.bat assembleDebug",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "lint": "ng lint"
@@ -19,6 +21,8 @@
     "@angular/forms": "22.2.6",
     "@angular/platform-browser": "22.2.6",
     "@angular/router": "22.2.6",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
     "@ionic/angular": "^9.0.0",
     "@supabase/supabase-js": "^2.118.0",
     "ionicons": "^8.1.0",
@@ -30,6 +34,7 @@
     "@angular/cli": "22.2.7",
     "@angular/compiler-cli": "22.2.6",
     "@angular/language-service": "22.2.6",
+    "@capacitor/cli": "8.6.3",
     "@ionic/angular-toolkit": "^13.0.0",
     "angular-eslint": "22.5.0",
     "eslint": "^10.10.0",
@@ -37,5 +42,8 @@
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.61.0",
     "vitest": "~4.1.12"
+  },
+  "overrides": {
+    "tar": "^8.1.4"
   }
 }

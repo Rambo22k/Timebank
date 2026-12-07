@@ -189,3 +189,18 @@ Docker sirve el cliente Angular con Nginx; los datos, autenticación y funciones
 5. En Supabase → Authentication → URL Configuration, permite `http://localhost:8080` y las rutas de retorno usadas por la app, como `/auth/callback` y `/auth/update-password`. En otra máquina, usa la dirección o dominio con que accedes a TimeBank y añade las URL equivalentes a la lista de redirecciones de Auth.
 
 Para detenerlo, ejecuta `docker compose down`. La imagen no contiene la base de datos ni las Edge Functions; usa las migraciones y los pasos de configuración de Supabase indicados arriba y en `supabase/README.md`.
+
+## 8. Compilar la aplicación Android
+
+La app Android usa Capacitor 8. Instala Node.js 22 o superior, JDK 21 (recomendado) y Android Studio con Android SDK Platform 36 y Build Tools 36. Configura `JAVA_HOME` y `ANDROID_HOME` para que apunten al JDK y SDK instalados. En Windows, desde la raíz del proyecto:
+
+```powershell
+npm install
+npm run cap:sync
+cd android
+.\gradlew.bat assembleDebug
+```
+
+El APK de depuración queda en `android/app/build/outputs/apk/debug/app-debug.apk`. También puedes ejecutar `npm run android:debug` desde la raíz. Para iniciar un build release se necesita una clave de firma propia; el APK debug sirve para demostración e instalación de prueba.
+
+Los enlaces de autenticación que regresan a la app desde correo u OAuth requieren configurar los Redirect URLs y, para Android nativo, un esquema de enlace profundo compatible en Supabase y en la aplicación. Verifica ese flujo en el dispositivo después de configurarlo; las URL locales de navegador no se convierten automáticamente en enlaces de retorno Android.
