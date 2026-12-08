@@ -203,4 +203,4 @@ cd android
 
 El APK de depuración queda en `android/app/build/outputs/apk/debug/app-debug.apk`. También puedes ejecutar `npm run android:debug` desde la raíz. Para iniciar un build release se necesita una clave de firma propia; el APK debug sirve para demostración e instalación de prueba.
 
-Los enlaces de autenticación que regresan a la app desde correo u OAuth requieren configurar los Redirect URLs y, para Android nativo, un esquema de enlace profundo compatible en Supabase y en la aplicación. Verifica ese flujo en el dispositivo después de configurarlo; las URL locales de navegador no se convierten automáticamente en enlaces de retorno Android.
+Para que Google OAuth y los enlaces de confirmación/recuperación regresen a la app, agrega en Supabase → Authentication → URL Configuration estas dos URL exactas a **Redirect URLs**: `com.timebank.app://auth/callback` y `com.timebank.app://auth/update-password`. El proyecto Android registra el esquema y procesa el código/token recibido; los mismos redirects locales están en `supabase/config.toml`. Las URL de escritorio permanecen en la allowlist para el inicio de sesión web.

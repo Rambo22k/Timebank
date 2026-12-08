@@ -1,5 +1,8 @@
 import { Injectable, computed, signal, inject } from '@angular/core';
 import { AuthError, User } from '@supabase/supabase-js';
+import type { EmailOtpType } from '@supabase/supabase-js';
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
 import { UserProfile } from '../models/user.model';
 import { SupabaseService } from './supabase.service';
 import { ToastService } from './toast.service';
@@ -124,11 +127,55 @@ export class AuthService {
   }
 
   async signInWithGoogle(): Promise<void> {
-    const { error } = await this.supabase.requireClient().auth.signInWithOAuth({
+    const native = Capacitor.isNativePlatform();
+    const { data, error } = await this.supabase.requireClient().auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: this.redirectUrl('/auth/callback') }
+      options: {
+        redirectTo: this.redirectUrl('/auth/callback'),
+        ...(native ? { skipBrowserRedirect: true } : {})
+      }
     });
     if (error) throw new TimeBankAuthError(this.messageFor(error), error);
+    if (native && data.url) await Browser.open({ url: data.url });
+  }
+
+  async handleNativeAuthCallback(callbackUrl: string): Promise<'recovery' | 'callback'> {
+    await this.ensureInitialized();
+    const url = new URL(callbackUrl);
+    const params = new URLSearchParams(url.search);
+    const hash = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const errorDescription = params.get('error_description') ?? hash.get('error_description');
+    const authError = params.get('error') ?? hash.get('error');
+    if (authError || errorDescription) {
+      throw new TimeBankAuthError(errorDescription ?? authError ?? 'No se pudo validar el acceso.');
+    }
+
+    const type = params.get('type') ?? hash.get('type');
+    const code = params.get('code');
+    const tokenHash = params.get('token_hash');
+    const accessToken = hash.get('access_token');
+    const refreshToken = hash.get('refresh_token');
+    const client = this.supabase.requireClient();
+
+    if (code) {
+      const { data, error } = await client.auth.exchangeCodeForSession(code);
+      if (error) throw new TimeBankAuthError(this.messageFor(error), error);
+      if (data.user) await this.loadAuthenticatedUser(data.user);
+    } else if (tokenHash && type) {
+      const { data, error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: type as EmailOtpType });
+      if (error) throw new TimeBankAuthError(this.messageFor(error), error);
+      if (data.user) await this.loadAuthenticatedUser(data.user);
+    } else if (accessToken && refreshToken) {
+      const { data, error } = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+      if (error) throw new TimeBankAuthError(this.messageFor(error), error);
+      if (data.user) await this.loadAuthenticatedUser(data.user);
+    } else {
+      throw new TimeBankAuthError('El enlace no contiene un código de acceso válido. Solicita uno nuevo.');
+    }
+
+    const isRecovery = type === 'recovery' || url.pathname.endsWith('/update-password');
+    this.isPasswordRecovery.set(isRecovery);
+    return isRecovery ? 'recovery' : 'callback';
   }
 
   async resendSignupConfirmation(email: string): Promise<void> {
@@ -327,6 +374,7 @@ export class AuthService {
   }
 
   private redirectUrl(path: string): string {
+    if (Capacitor.isNativePlatform()) return `com.timebank.app://auth${path}`;
     return `${window.location.origin}${path}`;
   }
 
